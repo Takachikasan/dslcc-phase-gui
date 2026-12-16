@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Double-Sided LCC Phase-Error &amp; Power-Variation Simulator</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --panel: #ffffff;
+    --border: #d8dee6;
+    --text: #1f2937;
+    --muted: #5b6472;
+    --accent: #1f77b4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .sidebar {
+    width: 340px;
+    min-width: 300px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 12px;
+    overflow-y: auto;
+    font-size: 13px;
+  }
+  .sidebar h1 {
+    font-size: 15px;
+    margin: 0 0 10px 0;
+    color: #111827;
+  }
+  fieldset {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin: 0 0 10px 0;
+    padding: 8px 10px;
+  }
+  legend {
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 4px;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 4px 0;
+    gap: 8px;
+  }
+  .row label { flex: 1; }
+  .row input[type="number"], .row input[type="text"], .row select {
+    width: 110px;
+    padding: 3px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    text-align: right;
+    font-size: 12.5px;
+  }
+  .btn-group { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  button {
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    background: #ffffff;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  button:hover { filter: brightness(0.96); }
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 14px;
+    gap: 12px;
+    overflow-y: auto;
+  }
+  .canvas-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  canvas {
+    max-width: 100%;
+    height: auto;
+  }
+  .summary-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .summary-card h2 {
+    margin: 0 0 6px 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+  }
+  th, td {
+    padding: 4px 8px;
+    border-bottom: 1px solid #edf2f7;
+    text-align: right;
+  }
+  th:first-child, td:first-child { text-align: left; }
+</style>
+</head>
+<body>
+  <div class="sidebar">
+    <h1>DS-LCC Phase-Error Simulator</h1>
+
+    <fieldset>
+      <legend>Operating &amp; Sweep</legend>
+      <div class="row"><label>Switching freq f_sw [kHz]</label><input id="f_sw_khz" type="number" step="any" value="85"></div>
+      <div class="row"><label>Primary DC E_p [V]</label><input id="E_p" type="number" step="any" value="200"></div>
+      <div class="row"><label>Secondary DC E_s [V]</label><input id="E_s" type="number" step="any" value="200"></div>
+      <div class="row"><label>δ min [deg]</label><input id="delta_min" type="number" step="any" value="84"></div>
+      <div class="row"><label>δ max [deg]</label><input id="delta_max" type="number" step="any" value="93"></div>
+      <div class="row"><label>δ ref [deg]</label><input id="delta_ref" type="number" step="any" value="90"></div>
+      <div class="row"><label>Sweep points</label><input id="num_points" type="number" step="1" value="181"></div>
+      <div class="row"><label>Max odd harmonic n</label><input id="max_harmonic" type="number" step="2" value="11"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Coupling &amp; ΔL_st Sweep</legend>
+      <div class="row"><label>High coupling k</label><input id="k_high" type="number" step="any" value="0.238"></div>
+      <div class="row"><label>Low coupling k</label><input id="k_low" type="number" step="any" value="0.130"></div>
+      <div class="row"><label>ΔL_st [%] (comma-sep)</label><input id="dLst_list" type="text" value="-10, 0, 10"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Primary LCC</legend>
+      <div class="row"><label>L_pt [µH]</label><input id="L_pt_uH" type="number" step="any" value="200"></div>
+      <div class="row"><label>L_pc [µH]</label><input id="L_pc_uH" type="number" step="any" value="45"></div>
+      <div class="row"><label>C_pt [nF]</label><input id="C_pt_nF" type="number" step="any" value="22.619"></div>
+      <div class="row"><label>C_pc [nF]</label><input id="C_pc_nF" type="number" step="any" value="77.909"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Secondary LCC</legend>
+      <div class="row"><label>L_st0 [µH]</label><input id="L_st_uH" type="number" step="any" value="200"></div>
+      <div class="row"><label>L_sc [µH]</label><input id="L_sc_uH" type="number" step="any" value="45"></div>
+      <div class="row"><label>C_st [nF]</label><input id="C_st_nF" type="number" step="any" value="22.619"></div>
+      <div class="row"><label>C_sc [nF]</label><input id="C_sc_nF" type="number" step="any" value="77.909"></div>
+    </fieldset>
+
+    <button onclick="autoTuneC()" style="width:100%;margin-bottom:10px;">Auto-Tune Resonant C (f_sw, L)</button>
+
+    <fieldset>
+      <legend>ESR [Ω]</legend>
+      <div class="row"><label>r_pt (Pri coil)</label><input id="r_pt" type="number" step="any" value="0.10"></div>
+      <div class="row"><label>r_pc (Pri comp L)</label><input id="r_pc" type="number" step="any" value="0.05"></div>
+      <div class="row"><label>r_st (Sec coil)</label><input id="r_st" type="number" step="any" value="0.10"></div>
+      <div class="row"><label>r_sc (Sec comp L)</label><input id="r_sc" type="number" step="any" value="0.05"></div>
+      <div class="row"><label>r_C (Capacitors)</label><input id="r_C" type="number" step="any" value="0.015"></div>
+      <div class="row"><label>r_on (Bridge 2·Rds)</label><input id="r_on" type="number" step="any" value="0.03"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Plot Mode</legend>
+      <div class="row">
+        <label>Y-Axis</label>
+        <select id="plot_mode" onchange="updatePlot()">
+          <option value="dP_tr">ΔP_tr [W]</option>
+          <option value="P_tr">P_tr [W]</option>
+          <option value="eff">Efficiency η [%]</option>
+        </select>
+      </div>
+    </fieldset>
+
+    <div class="btn-group">
+      <button class="primary" onclick="updatePlot()">Update Plot</button>
+      <button onclick="downloadPNG()">Save Figure (PNG)</button>
+      <button onclick="downloadCSV()">Export CSV</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="canvas-card">
+      <canvas id="plotCanvas" width="900" height="520"></canvas>
+    </div>
+    <div class="summary-card">
+      <h2>Summary at δ_ref, δ_min, and δ_max</h2>
+      <table id="summaryTable">
+        <thead>
+          <tr><th>Case</th><th>P_tr(δ_ref) [W]</th><th>ΔP_tr(δ_min) [W]</th><th>ΔP_tr(δ_max) [W]</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+// Minimal complex arithmetic helpers
+const cAdd = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const cSub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const cMul = (a, b) => [a[0]*b[0] - a[1]*b[1], a[0]*b[1] + a[1]*b[0]];
+const cDiv = (a, b) => {
+  const d = b[0]*b[0] + b[1]*b[1];
+  return [(a[0]*b[0] + a[1]*b[1]) / d, (a[1]*b[0] - a[0]*b[1]) / d];
+};
+const cConj = (a) => [a[0], -a[1]];
+
+// Invert 4x4 complex matrix via Gauss-Jordan elimination
+function invert4x4Complex(M) {
+  const A = M.map(row => row.map(c => [c[0], c[1]]));
+  const I = Array.from({length: 4}, (_, i) =>
+    Array.from({length: 4}, (_, j) => (i === j ? [1, 0] : [0, 0]))
+  );
+  for (let col = 0; col < 4; col++) {
+    let pivot = col;
+    let maxMag = A[col][col][0]**2 + A[col][col][1]**2;
+    for (let r = col + 1; r < 4; r++) {
+      const mag = A[r][col][0]**2 + A[r][col][1]**2;
+      if (mag > maxMag) { maxMag = mag; pivot = r; }
+    }
+    if (pivot !== col) {
+      [A[col], A[pivot]] = [A[pivot], A[col]];
+      [I[col], I[pivot]] = [I[pivot], I[col]];
+    }
+    const diag = A[col][col];
+    for (let j = 0; j < 4; j++) {
+      A[col][j] = cDiv(A[col][j], diag);
+      I[col][j] = cDiv(I[col][j], diag);
+    }
+    for (let r = 0; r < 4; r++) {
+      if (r === col) continue;
+      const f = A[r][col];
+      for (let j = 0; j < 4; j++) {
+        A[r][j] = cSub(A[r][j], cMul(f, A[col][j]));
+        I[r][j] = cSub(I[r][j], cMul(f, I[col][j]));
+      }
+    }
+  }
+  return I;
+}
+
+function getVal(id) { return parseFloat(document.getElementById(id).value); }
+
+function readConfig() {
+  const dLstList = document.getElementById("dLst_list").value
+    .split(",").map(s => parseFloat(s.trim())).filter(v => !Number.isNaN(v));
+  return {
+    f_sw_khz: getVal("f_sw_khz"),
+    E_p: getVal("E_p"),
+    E_s: getVal("E_s"),
+    delta_min: getVal("delta_min"),
+    delta_max: getVal("delta_max"),
+    delta_ref: getVal("delta_ref"),
+    num_points: Math.max(11, Math.round(getVal("num_points"))),
+    max_harmonic: Math.max(1, Math.round(getVal("max_harmonic"))),
+    k_high: getVal("k_high"),
+    k_low: getVal("k_low"),
+    dLstList,
+    L_pt_uH: getVal("L_pt_uH"),
+    L_pc_uH: getVal("L_pc_uH"),
+    C_pt_nF: getVal("C_pt_nF"),
+    C_pc_nF: getVal("C_pc_nF"),
+    L_st_uH: getVal("L_st_uH"),
+    L_sc_uH: getVal("L_sc_uH"),
+    C_st_nF: getVal("C_st_nF"),
+    C_sc_nF: getVal("C_sc_nF"),
+    r_pt: getVal("r_pt"),
+    r_pc: getVal("r_pc"),
+    r_st: getVal("r_st"),
+    r_sc: getVal("r_sc"),
+    r_C: getVal("r_C"),
+    r_on: getVal("r_on"),
+  };
+}
+
+function autoTuneC() {
+  const f = getVal("f_sw_khz") * 1e3;
+  const w0sq = (2 * Math.PI * f) ** 2;
+  const L_pt = getVal("L_pt_uH") * 1e-6;
+  const L_pc = getVal("L_pc_uH") * 1e-6;
+  const L_st = getVal("L_st_uH") * 1e-6;
+  const L_sc = getVal("L_sc_uH") * 1e-6;
+  if (L_pt <= L_pc || L_st <= L_sc) {
+    alert("L_pt must be > L_pc and L_st0 must be > L_sc.");
+    return;
+  }
+  document.getElementById("C_pc_nF").value = ((1 / (w0sq * L_pc)) * 1e9).toFixed(3);
+  document.getElementById("C_pt_nF").value = ((1 / (w0sq * (L_pt - L_pc))) * 1e9).toFixed(3);
+  document.getElementById("C_sc_nF").value = ((1 / (w0sq * L_sc)) * 1e9).toFixed(3);
+  document.getElementById("C_st_nF").value = ((1 / (w0sq * (L_st - L_sc))) * 1e9).toFixed(3);
+  updatePlot();
+}
+
+function solvePower(cfg, k, dLst_pct, deltaArr) {
+  const f_sw = cfg.f_sw_khz * 1e3;
+  const L_pt = cfg.L_pt_uH * 1e-6, L_pc = cfg.L_pc_uH * 1e-6;
+  const C_pt = cfg.C_pt_nF * 1e-9, C_pc = cfg.C_pc_nF * 1e-9;
+  const L_st = cfg.L_st_uH * 1e-6 * (1 + dLst_pct / 100);
+  const L_sc = cfg.L_sc_uH * 1e-6;
+  const C_st = cfg.C_st_nF * 1e-9, C_sc = cfg.C_sc_nF * 1e-9;
+  const M = k * Math.sqrt(L_pt * L_st);
+
+  const P_in = new Float64Array(deltaArr.length);
+  const P_tr = new Float64Array(deltaArr.length);
+
+  for (let n = 1; n <= cfg.max_harmonic; n += 2) {
+    const w = n * 2 * Math.PI * f_sw;
+    const Z_Cpc = [cfg.r_C, -1 / (w * C_pc)];
+    const Z_Cpt = [cfg.r_C, -1 / (w * C_pt)];
+    const Z_Csc = [cfg.r_C, -1 / (w * C_sc)];
+    const Z_Cst = [cfg.r_C, -1 / (w * C_st)];
+    const Z_Lpc = [cfg.r_pc + cfg.r_on, w * L_pc];
+    const Z_Lpt = [cfg.r_pt, w * L_pt];
+    const Z_Lst = [cfg.r_st, w * L_st];
+    const Z_Lsc = [cfg.r_sc + cfg.r_on, w * L_sc];
+    const mZ_M = [0, -w * M];
+    const mZ_Cpc = [-Z_Cpc[0], -Z_Cpc[1]];
+    const mZ_Csc = [-Z_Csc[0], -Z_Csc[1]];
+    const Z0 = [0, 0];
+
+    const Z = [
+      [cAdd(Z_Lpc, Z_Cpc), mZ_Cpc, Z0, Z0],
+      [mZ_Cpc, cAdd(cAdd(Z_Cpc, Z_Cpt), Z_Lpt), mZ_M, Z0],
+      [Z0, mZ_M, cAdd(cAdd(Z_Lst, Z_Cst), Z_Csc), mZ_Csc],
+      [Z0, Z0, mZ_Csc, cAdd(Z_Csc, Z_Lsc)]
+    ];
+    const Y = invert4x4Complex(Z);
+    const V_p = [0, -4 * cfg.E_p / (n * Math.PI)];
+    const V_s_amp = 4 * cfg.E_s / (n * Math.PI);
+
+    for (let i = 0; i < deltaArr.length; i++) {
+      const th = -deltaArr[i] * Math.PI / 180;
+      const ang = n * th;
+      // (-j * V_s_amp) * (cos + j sin) = V_s_amp * (sin - j cos)
+      const V_s = [V_s_amp * Math.sin(ang), -V_s_amp * Math.cos(ang)];
+      const I_p = cSub(cMul(Y[0][0], V_p), cMul(Y[0][3], V_s));
+      const I_s = cSub(cMul(Y[3][0], V_p), cMul(Y[3][3], V_s));
+      P_in[i] += 0.5 * (V_p[0]*I_p[0] + V_p[1]*I_p[1]);
+      P_tr[i] += 0.5 * (V_s[0]*I_s[0] + V_s[1]*I_s[1]);
+    }
+  }
+  const eff = new Float64Array(deltaArr.length);
+  for (let i = 0; i < deltaArr.length; i++) {
+    eff[i] = (P_in[i] > 1e-6 && P_tr[i] > 0) ? (P_tr[i] / P_in[i]) * 100 : 0;
+  }
+  return { P_tr, eff };
+}
+
+let lastResult = null;
+
+function updatePlot() {
+  const cfg = readConfig();
+  if (cfg.delta_max <= cfg.delta_min || cfg.dLstList.length === 0) return;
+
+  const deltaArr = new Float64Array(cfg.num_points);
+  for (let i = 0; i < cfg.num_points; i++) {
+    deltaArr[i] = cfg.delta_min + (cfg.delta_max - cfg.delta_min) * i / (cfg.num_points - 1);
+  }
+  const refArr = new Float64Array([cfg.delta_ref]);
+  const palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"];
+
+  const curves = [];
+  cfg.dLstList.forEach((dLst, idx) => {
+    const color = palette[idx % palette.length];
+    [["High k", cfg.k_high, false], ["Low k", cfg.k_low, true]].forEach(([kLabel, kVal, dashed]) => {
+      const { P_tr, eff } = solvePower(cfg, kVal, dLst, deltaArr);
+      const { P_tr: P_ref } = solvePower(cfg, kVal, dLst, refArr);
+      const dP_tr = new Float64Array(deltaArr.length);
+      for (let i = 0; i < deltaArr.length; i++) dP_tr[i] = P_tr[i] - P_ref[0];
+      curves.push({ dLst, kLabel, kVal, color, dashed, P_tr, dP_tr, P_ref: P_ref[0], eff });
+    });
+  });
+
+  lastResult = { cfg, deltaArr, curves };
+  drawCanvas(cfg, deltaArr, curves, document.getElementById("plot_mode").value);
+  renderSummary(curves);
+}
+
+function niceTicks(min, max, count = 6) {
+  const span = max - min;
+  if (span <= 0) return [min];
+  const step0 = span / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const norm = step0 / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const start = Math.ceil(min / step) * step;
+  const ticks = [];
+  for (let v = start; v <= max + step * 1e-6; v += step) {
+    ticks.push(Math.abs(v) < 1e-9 ? 0 : v);
+  }
+  return ticks;
+}
+
+function drawCanvas(cfg, deltaArr, curves, mode) {
+  const canvas = document.getElementById("plotCanvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  const m = { left: 82, right: 32, top: 68, bottom: 64 };
+  const pw = W - m.left - m.right;
+  const ph = H - m.top - m.bottom;
+
+  let yMin = Infinity, yMax = -Infinity;
+  curves.forEach(c => {
+    const arr = mode === "dP_tr" ? c.dP_tr : mode === "P_tr" ? c.P_tr : c.eff;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] < yMin) yMin = arr[i];
+      if (arr[i] > yMax) yMax = arr[i];
+    }
+  });
+  const yPad = (yMax - yMin) * 0.08 || 1;
+  yMin -= yPad;
+  yMax += yPad;
+
+  const xToPx = x => m.left + (x - cfg.delta_min) / (cfg.delta_max - cfg.delta_min) * pw;
+  const yToPx = y => m.top + (yMax - y) / (yMax - yMin) * ph;
+
+  // Ticks
+  const isDefaultX = Math.abs(cfg.delta_min - 84) < 1e-6 && Math.abs(cfg.delta_max - 93) < 1e-6;
+  const xTicks = isDefaultX ? [84, 86, 88, 90, 92, 93] : niceTicks(cfg.delta_min, cfg.delta_max, 6);
+  const yTicks = niceTicks(yMin, yMax, 7);
+
+  // Grid
+  ctx.strokeStyle = "#e5e7eb";
+  ctx.lineWidth = 1;
+  xTicks.forEach(x => {
+    const px = xToPx(x);
+    ctx.beginPath(); ctx.moveTo(px, m.top); ctx.lineTo(px, m.top + ph); ctx.stroke();
+  });
+  yTicks.forEach(y => {
+    const py = yToPx(y);
+    ctx.beginPath(); ctx.moveTo(m.left, py); ctx.lineTo(m.left + pw, py); ctx.stroke();
+  });
+
+  // Vertical reference line at delta_ref
+  if (cfg.delta_ref >= cfg.delta_min && cfg.delta_ref <= cfg.delta_max) {
+    const rx = xToPx(cfg.delta_ref);
+    ctx.save();
+    ctx.strokeStyle = "#888888";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(rx, m.top); ctx.lineTo(rx, m.top + ph); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Curves
+  ctx.save();
+  ctx.beginPath(); ctx.rect(m.left, m.top, pw, ph); ctx.clip();
+  curves.forEach(c => {
+    const arr = mode === "dP_tr" ? c.dP_tr : mode === "P_tr" ? c.P_tr : c.eff;
+    ctx.strokeStyle = c.color;
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash(c.dashed ? [8, 5] : []);
+    ctx.beginPath();
+    for (let i = 0; i < deltaArr.length; i++) {
+      const px = xToPx(deltaArr[i]), py = yToPx(arr[i]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  // Axes box
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = 1.3;
+  ctx.strokeRect(m.left, m.top, pw, ph);
+
+  // Bottom X ticks & label
+  ctx.fillStyle = "#111827";
+  ctx.font = "14px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  xTicks.forEach(x => {
+    const px = xToPx(x);
+    ctx.beginPath(); ctx.moveTo(px, m.top + ph); ctx.lineTo(px, m.top + ph + 6); ctx.stroke();
+    ctx.fillText(String(Number(x.toFixed(2))), px, m.top + ph + 9);
+  });
+  ctx.font = "15px sans-serif";
+  ctx.fillText("Voltage phase difference δ [deg]", m.left + pw / 2, H - 24);
+
+  // Top X ticks (Synchronization error Δt [ns])
+  const nsPerDeg = 1e9 / (360 * cfg.f_sw_khz * 1e3);
+  const topDegTicks = isDefaultX ? [84, 87, 90, 93] : xTicks;
+  ctx.font = "14px sans-serif";
+  ctx.textBaseline = "bottom";
+  topDegTicks.forEach(x => {
+    const px = xToPx(x);
+    const dt = Math.round((x - cfg.delta_ref) * nsPerDeg);
+    ctx.beginPath(); ctx.moveTo(px, m.top); ctx.lineTo(px, m.top - 6); ctx.stroke();
+    ctx.fillText(dt < 0 ? `−${Math.abs(dt)}` : String(dt), px, m.top - 9);
+  });
+  ctx.font = "15px sans-serif";
+  ctx.fillText("Synchronization error Δt [ns]", m.left + pw / 2, 24);
+
+  // Y ticks & label
+  ctx.font = "14px sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  yTicks.forEach(y => {
+    const py = yToPx(y);
+    ctx.beginPath(); ctx.moveTo(m.left, py); ctx.lineTo(m.left - 6, py); ctx.stroke();
+    const txt = y < 0 ? `−${Math.abs(Number(y.toFixed(2)))}` : String(Number(y.toFixed(2)));
+    ctx.fillText(txt, m.left - 10, py);
+  });
+  ctx.save();
+  ctx.translate(22, m.top + ph / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.font = "15px sans-serif";
+  const yLabel = mode === "dP_tr" ? "ΔP_tr [W]" : mode === "P_tr" ? "P_tr [W]" : "Efficiency η [%]";
+  ctx.fillText(yLabel, 0, 0);
+  ctx.restore();
+
+  // Legend (2 columns, lower center)
+  const cols = 2;
+  const rows = Math.ceil(curves.length / cols);
+  const colW = 215, rowH = 22, padX = 14, padY = 10;
+  const legW = cols * colW + padX * 2;
+  const legH = rows * rowH + padY * 2;
+  const legX = m.left + (pw - legW) / 2;
+  const legY = m.top + ph - legH - 12;
+
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1;
+  ctx.fillRect(legX, legY, legW, legH);
+  ctx.strokeRect(legX, legY, legW, legH);
+
+  ctx.font = "13px sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  curves.forEach((c, idx) => {
+    const col = Math.floor(idx / rows);
+    const row = idx % rows;
+    const x0 = legX + padX + col * colW;
+    const y0 = legY + padY + row * rowH + rowH / 2;
+    ctx.save();
+    ctx.strokeStyle = c.color;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash(c.dashed ? [7, 4] : []);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + 28, y0); ctx.stroke();
+    ctx.restore();
+    const s = c.dLst > 0 ? `+${c.dLst}%` : c.dLst < 0 ? `−${Math.abs(c.dLst)}%` : "0%";
+    ctx.fillStyle = "#111827";
+    ctx.fillText(`ΔL_st = ${s}, ${c.kLabel}`, x0 + 36, y0);
+  });
+}
+
+function renderSummary(curves) {
+  const tbody = document.querySelector("#summaryTable tbody");
+  tbody.innerHTML = "";
+  curves.forEach(c => {
+    const tr = document.createElement("tr");
+    const s = c.dLst > 0 ? `+${c.dLst}%` : `${c.dLst}%`;
+    tr.innerHTML = `
+      <td>ΔL_st=${s}, ${c.kLabel}</td>
+      <td>${c.P_ref.toFixed(2)}</td>
+      <td>${c.dP_tr[0].toFixed(3)}</td>
+      <td>${c.dP_tr[c.dP_tr.length - 1].toFixed(3)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function downloadPNG() {
+  const link = document.createElement("a");
+  link.download = "dslcc_phase_variation.png";
+  link.href = document.getElementById("plotCanvas").toDataURL("image/png");
+  link.click();
+}
+
+function downloadCSV() {
+  if (!lastResult) return;
+  const { cfg, deltaArr, curves } = lastResult;
+  const nsPerDeg = 1e9 / (360 * cfg.f_sw_khz * 1e3);
+  const headers = ["delta_deg", "dt_ns"];
+  curves.forEach(c => {
+    const tag = `dLst_${c.dLst}pct_${c.kLabel.replace(" ", "_")}`;
+    headers.push(`dP_tr_W_${tag}`, `P_tr_W_${tag}`, `eff_pct_${tag}`);
+  });
+  const lines = [headers.join(",")];
+  for (let i = 0; i < deltaArr.length; i++) {
+    const row = [deltaArr[i].toFixed(4), ((deltaArr[i] - cfg.delta_ref) * nsPerDeg).toFixed(4)];
+    curves.forEach(c => {
+      row.push(c.dP_tr[i].toFixed(6), c.P_tr[i].toFixed(6), c.eff[i].toFixed(4));
+    });
+    lines.push(row.join(","));
+  }
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  link.download = "dslcc_phase_variation.csv";
+  link.href = URL.createObjectURL(blob);
+  link.click();
+}
+
+updatePlot();
+</script>
+</body>
+</html>
